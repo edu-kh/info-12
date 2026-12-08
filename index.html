@@ -15,6 +15,7 @@
   padding: 18px 16px; text-align: center; font-size: 20px; font-weight: 700;
   box-shadow: 0 2px 6px rgba(0,0,0,.15);
 }
+
   main { max-width:640px; margin:0 auto; padding:16px; }
   .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
   label { display:block; font-size:14px; color:var(--muted); margin:12px 0 4px; }
@@ -34,6 +35,49 @@
 .field { min-width:0; }                       /* stops inputs overflowing their column */
 @media (max-width:340px) {                    /* very small screens: back to 1 column */
   #formFields { grid-template-columns:1fr; }
+}
+/* ===== modern dropdown ===== */
+.dd { position:relative; }
+.dd-btn {
+  width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:13px 14px; font:inherit; font-weight:600; color:var(--text);
+  background:#fff; border:1.5px solid var(--line); border-radius:12px; cursor:pointer;
+  transition:border-color .15s, box-shadow .15s;
+}
+.dd-btn:hover { border-color:#bfdbfe; }
+.dd.open .dd-btn, .dd-btn:focus-visible {
+  border-color:var(--brand); box-shadow:0 0 0 4px rgba(37,99,235,.15); outline:none;
+}
+.dd-btn.placeholder .dd-label { color:var(--muted); font-weight:400; }
+.dd-btn svg { width:20px; height:20px; flex:none; color:var(--muted); transition:transform .2s, color .2s; }
+.dd.open .dd-btn svg { transform:rotate(180deg); color:var(--brand); }
+
+.dd-panel {
+  position:absolute; left:0; right:0; top:calc(100% + 8px); z-index:20;
+  margin:0; padding:10px; list-style:none;
+  display:grid; grid-template-columns:repeat(auto-fill, minmax(76px, 1fr)); gap:8px;
+  max-height:260px; overflow:auto;
+  background:#fff; border:1px solid var(--line); border-radius:14px;
+  box-shadow:0 12px 30px rgba(15,23,42,.18);
+  opacity:0; visibility:hidden; transform:translateY(-6px);
+  transition:opacity .15s, transform .15s, visibility .15s;
+}
+/* vertical list version (for short lists like ភេទ) */
+.dd-panel.list { grid-template-columns:1fr; gap:4px; max-height:220px; }
+.dd-panel.list li { text-align:left; padding:12px 14px; }
+.dd.open .dd-panel { opacity:1; visibility:visible; transform:none; }
+.dd-panel li {
+  text-align:center; padding:10px 6px; border-radius:10px;
+  background:#f1f5f9; font-weight:600; cursor:pointer; transition:background .12s, color .12s;
+}
+.dd-panel li:hover { background:#dbeafe; color:var(--brand); }
+.dd-panel li.sel { background:var(--brand); color:#fff; }
+
+/* nicer focus + arrow for the remaining inputs/selects (e.g. sex field) */
+input:focus, select:focus { outline:none; border-color:var(--brand); box-shadow:0 0 0 4px rgba(37,99,235,.15); }
+select {
+  -webkit-appearance:none; appearance:none; padding-right:38px;
+  background:#fff url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'><path d='M6 9l6 6 6-6'/></svg>") no-repeat right 12px center / 18px;
 }
 #saveBtn { position: sticky; bottom: 12px; box-shadow: 0 4px 12px rgba(37,99,235,.35); }
 #backBtn { position: sticky; top: 56px; z-index: 4; background: var(--bg); width: 100%; text-align: left; }
@@ -174,25 +218,23 @@
     img.src = s.photo || '';
     const box = $('formFields'); box.innerHTML = '';
 
-    s.fields.forEach(f => {
+        s.fields.forEach(f => {
       const lab = document.createElement('label'); lab.textContent = f.label; lab.htmlFor = 'f_' + f.col;
-      let el;
+      let el, node;
       if (f.col === 'C' && f.editable) {
-        el = document.createElement('select');
-        ['ប្រុស', 'ស្រី'].forEach(v => {
-          const o = document.createElement('option'); o.value = v; o.textContent = v;
-          if (v === f.value) o.selected = true; el.appendChild(o);
-        });
+        const dd = makeDropdown(['ប្រុស', 'ស្រី'], f.value, 'ជ្រើសរើស');
+        el = dd.input; node = dd.root;
       } else {
         el = document.createElement('input');
         el.type = f.col === 'F' ? 'tel' : (/^\d{4}-\d{2}-\d{2}$/.test(f.value) && f.editable ? 'date' : 'text');
         el.value = f.value;
         if (!f.editable) el.readOnly = true;
+        node = el;
       }
       el.id = 'f_' + f.col; el.dataset.col = f.col; el.dataset.editable = f.editable;
-            const wrap = document.createElement('div');
-      wrap.className = 'field';
-      wrap.append(lab, el);
+
+      const wrap = document.createElement('div'); wrap.className = 'field';
+      wrap.append(lab, node);
       box.appendChild(wrap);
     });
     $('pinWrap').classList.toggle('hidden', !s.needsPin);
@@ -293,6 +335,84 @@ function syncHeaderHeight() {
 syncHeaderHeight();
 window.addEventListener('resize', syncHeaderHeight);
 document.fonts && document.fonts.ready.then(syncHeaderHeight);   // after the Khmer font loads
+// ---- modern class dropdown (wraps the hidden #classSel) ----
+(function () {
+  const sel = $('classSel');
+  const dd = document.createElement('div'); dd.className = 'dd';
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dd-btn placeholder';
+  btn.setAttribute('aria-haspopup', 'listbox'); btn.setAttribute('aria-expanded', 'false');
+  btn.innerHTML = '<span class="dd-label"></span>' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  const lbl = btn.querySelector('.dd-label');
+  const panel = document.createElement('ul'); panel.className = 'dd-panel'; panel.setAttribute('role', 'listbox');
+
+  sel.parentNode.insertBefore(dd, sel);
+  dd.append(btn, panel, sel);
+  sel.classList.add('hidden');
+
+  function setOpen(on) { dd.classList.toggle('open', on); btn.setAttribute('aria-expanded', on); }
+
+  function build() {
+    panel.innerHTML = '';
+    [...sel.options].forEach(o => {
+      if (!o.value) return;
+      const li = document.createElement('li');
+      li.textContent = o.textContent; li.setAttribute('role', 'option');
+      if (o.value === sel.value) li.className = 'sel';
+      li.onclick = () => {
+        sel.value = o.value;
+        sel.dispatchEvent(new Event('change'));   // triggers your existing onchange
+        setOpen(false); build();
+      };
+      panel.appendChild(li);
+    });
+    lbl.textContent = sel.value ? sel.options[sel.selectedIndex].textContent : 'ជ្រើសរើសថ្នាក់';
+    btn.classList.toggle('placeholder', !sel.value);
+  }
+
+  btn.onclick = () => setOpen(!dd.classList.contains('open'));
+  document.addEventListener('click', e => { if (!dd.contains(e.target)) setOpen(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
+
+  // rebuild automatically when the classes finish loading from the API
+  new MutationObserver(build).observe(sel, { childList: true });
+  build();
+})();
+// ---- reusable dropdown for form fields ----
+document.addEventListener('click', e => {
+  document.querySelectorAll('.dd.open').forEach(d => { if (!d.contains(e.target)) d.classList.remove('open'); });
+});
+
+function makeDropdown(options, value, placeholder) {
+  const root = document.createElement('div'); root.className = 'dd';
+
+  const input = document.createElement('input');          // holds the value that gets saved
+  input.type = 'hidden'; input.value = value || '';
+
+  const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'dd-btn';
+  btn.innerHTML = '<span class="dd-label"></span>' +
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>';
+  const lbl = btn.querySelector('.dd-label');
+
+  const panel = document.createElement('ul'); panel.className = 'dd-panel list';
+
+  function render() {
+    lbl.textContent = input.value || placeholder || '';
+    btn.classList.toggle('placeholder', !input.value);
+    panel.querySelectorAll('li').forEach(li => li.classList.toggle('sel', li.dataset.v === input.value));
+  }
+
+  options.forEach(v => {
+    const li = document.createElement('li'); li.textContent = v; li.dataset.v = v;
+    li.onclick = () => { input.value = v; render(); root.classList.remove('open'); };
+    panel.appendChild(li);
+  });
+
+  btn.onclick = () => root.classList.toggle('open');
+  root.append(btn, panel, input);
+  render();
+  return { root, input };
+}
 </script>
 </body>
 </html>
