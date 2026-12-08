@@ -31,10 +31,15 @@
   .ghost { background:transparent; color:var(--brand); padding:6px 0; }
   .hidden { display:none; }
   .empty { text-align:center; color:var(--muted); padding:20px; }
-  #formFields { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
-.field { min-width:0; }                       /* stops inputs overflowing their column */
-@media (max-width:340px) {                    /* very small screens: back to 1 column */
-  #formFields { grid-template-columns:1fr; }
+ #formFields { display:grid; grid-template-columns:repeat(6, 1fr); gap:0 12px; }
+.field { min-width:0; grid-column:span 3; }        /* normal field = half row */
+.field.f-A { grid-column:span 2; }                 /* ល.រ = short  */
+.field.f-B { grid-column:span 4; }                 /* ឈ្មោះសិស្ស = longer */
+.field.f-A input { text-align:center; padding-left:8px; padding-right:8px; }
+@media (max-width:340px) {                         /* very small screens: 1 column */
+  .field { grid-column:span 6; }
+  .field.f-A { grid-column:span 2; }
+  .field.f-B { grid-column:span 4; }
 }
 /* ===== modern dropdown ===== */
 .dd { position:relative; }
@@ -233,7 +238,7 @@ select {
       }
       el.id = 'f_' + f.col; el.dataset.col = f.col; el.dataset.editable = f.editable;
 
-      const wrap = document.createElement('div'); wrap.className = 'field';
+      const wrap = document.createElement('div'); wrap.className = 'field f-' + f.col;
       wrap.append(lab, node);
       box.appendChild(wrap);
     });
