@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ព័ត៌មានសិស្ស</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Khmer:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --brand:#2563eb; --bg:#f1f5f9; --card:#fff; --text:#0f172a; --muted:#64748b; --line:#e2e8f0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:'Noto Sans Khmer',system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  header {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--brand); color: #fff;
+  padding: 18px 16px; text-align: center; font-size: 20px; font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0,0,0,.15);
+}
+  main { max-width:640px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  label { display:block; font-size:14px; color:var(--muted); margin:12px 0 4px; }
+  select, input { width:100%; padding:12px; font:inherit; border:1px solid var(--line); border-radius:10px; background:#fff; }
+  input[readonly] { background:#f8fafc; color:var(--muted); }
+  .list { list-style:none; margin:10px 0 0; padding:0; }
+  .list li { display:flex; gap:12px; align-items:center; padding:12px; border-bottom:1px solid var(--line); cursor:pointer; border-radius:8px; }
+  .list li:hover { background:#eff6ff; }
+  .no { min-width:32px; height:32px; border-radius:50%; background:#dbeafe; color:var(--brand); display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; }
+  .photo { width:130px; height:160px; object-fit:cover; border-radius:12px; border:3px solid var(--line); display:block; margin:0 auto 6px; background:#e2e8f0; }
+  .btn { padding:12px 18px; border:0; border-radius:10px; font:inherit; font-weight:600; cursor:pointer; }
+  .primary { background:var(--brand); color:#fff; width:100%; margin-top:18px; }
+  .ghost { background:transparent; color:var(--brand); padding:6px 0; }
+  .hidden { display:none; }
+  .empty { text-align:center; color:var(--muted); padding:20px; }
+  #formFields { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+.field { min-width:0; }                       /* stops inputs overflowing their column */
+@media (max-width:340px) {                    /* very small screens: back to 1 column */
+  #formFields { grid-template-columns:1fr; }
+}
+#saveBtn { position: sticky; bottom: 12px; box-shadow: 0 4px 12px rgba(37,99,235,.35); }
+#backBtn { position: sticky; top: 56px; z-index: 4; background: var(--bg); width: 100%; text-align: left; }
+:root { --hh: 68px; }                 /* header height, updated by JS below */
+#selCard {
+  position: sticky; top: var(--hh); z-index: 4;
+  box-shadow: 0 4px 10px rgba(0,0,0,.12);
+}
+  #loader { position:fixed; inset:0; background:rgba(255,255,255,.7); display:none; align-items:center; justify-content:center; z-index:9; }
+  .spin { width:44px; height:44px; border:5px solid #cbd5e1; border-top-color:var(--brand); border-radius:50%; animation:s 1s linear infinite; }
+  @keyframes s { to { transform:rotate(360deg); } }
+  #toast { position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#0f172a; color:#fff; padding:12px 20px; border-radius:30px; display:none; z-index:10; max-width:90%; text-align:center; }
+</style>
+</head>
+<body>
+<div id="loader"><div class="spin"></div></div>
+<div id="toast"></div>
+<header>ពិនិត្យ និងកែប្រែព័ត៌មានសិស្ស</header>
+
+<main>
+  <section id="listView">
+    <div class="card" id="selCard">
+      <label for="classSel">ជ្រើសរើសថ្នាក់</label>
+      <select id="classSel"><option value="">-- ជ្រើសរើសថ្នាក់ --</option></select>
+      <div id="searchWrap" class="hidden">
+        <label for="search">ស្វែងរកឈ្មោះ</label>
+        <input id="search" placeholder="វាយឈ្មោះ...">
+      </div>
+    </div>
+    <div class="card hidden" id="listCard">
+      <strong>បញ្ជីឈ្មោះសិស្ស</strong> <span id="count" style="color:var(--muted)"></span>
+      <ul class="list" id="studentList"></ul>
+    </div>
+  </section>
+
+  <section id="detailView" class="hidden">
+    <button class="btn ghost" id="backBtn">← ត្រឡប់ក្រោយ</button>
+    <div class="card">
+      <img id="photo" class="photo" alt=""><div style="text-align:center;margin-bottom:8px">
+  <button class="btn ghost" id="photoBtn" type="button">📷 សំបុត្រកំណើត</button>
+  <input type="file" id="photoFile" accept="image/jpeg,image/png,image/webp" class="hidden">
+</div>
+      <div id="formFields"></div>
+      <div id="pinWrap" class="hidden">
+        <label for="pin">លេខកូដសម្ងាត់ (ដើម្បីរក្សាទុក)</label>
+        <input id="pin" type="password" autocomplete="off">
+      </div>
+      <button class="btn primary" id="saveBtn">រក្សាទុក</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  // >>> PUT YOUR APPS SCRIPT WEB APP URL HERE (ends with /exec) <<<
+  const API_URL = 'https://script.google.com/macros/s/AKfycbzfQrSVO26onl9HcMuKXyaKy4TLn2tgU3Lg402MvaEe1Ozag4oiWREB7gk-f_8MsvkO/exec';
+    const $ = id => document.getElementById(id);
+  let students = [], current = null;
+
+  // ---- API helpers ----
+  async function apiGet(params) {
+    const r = await fetch(API_URL + '?' + new URLSearchParams(params));
+    const d = await r.json();
+    if (d && d.error) throw new Error(d.error);
+    return d;
+  }
+  async function apiPost(body) {
+    // text/plain avoids the CORS preflight that Apps Script cannot answer
+    const r = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(body)
+    });
+    const d = await r.json();
+    if (d && d.error) throw new Error(d.error);
+    return d;
+  }
+
+  function loading(on) { $('loader').style.display = on ? 'flex' : 'none'; }
+  function toast(msg) {
+    const t = $('toast'); t.textContent = msg; t.style.display = 'block';
+    setTimeout(() => t.style.display = 'none', 3000);
+  }
+  async function guard(p) {
+    loading(true);
+    try { return await p; }
+    catch (e) { toast('មានបញ្ហា: ' + (e.message || e)); throw e; }
+    finally { loading(false); }
+  }
+
+  // ---- init: load classes ----
+  (async function init() {
+    const classes = await guard(apiGet({ action: 'classes' }));
+    classes.forEach(c => {
+      const o = document.createElement('option');
+      o.value = c; o.textContent = c; $('classSel').appendChild(o);
+    });
+  })();
+
+  $('classSel').onchange = async () => {
+    const c = $('classSel').value;
+    if (!c) { $('listCard').classList.add('hidden'); $('searchWrap').classList.add('hidden'); return; }
+    students = await guard(apiGet({ action: 'students', cls: c }));
+    $('search').value = '';
+    $('searchWrap').classList.remove('hidden');
+    $('listCard').classList.remove('hidden');
+    renderList();
+  };
+  $('search').oninput = renderList;
+
+  function renderList() {
+    const q = $('search').value.trim().toLowerCase();
+    const ul = $('studentList'); ul.innerHTML = '';
+    const shown = students.filter(s => s.name.toLowerCase().includes(q));
+    $('count').textContent = '(' + shown.length + ')';
+    if (!shown.length) { ul.innerHTML = '<div class="empty">មិនមានទិន្នន័យ</div>'; return; }
+    shown.forEach((s, i) => {
+      const li = document.createElement('li');
+      const n = document.createElement('div'); n.className = 'no'; n.textContent = s.no || (i + 1);
+      const t = document.createElement('div'); t.textContent = s.name;
+      li.append(n, t);
+      li.onclick = () => openStudent(s.row);
+      ul.appendChild(li);
+    });
+  }
+
+  async function openStudent(row) {
+    current = await guard(apiGet({ action: 'student', row: row, cls: $('classSel').value }));
+    renderDetail();
+    $('listView').classList.add('hidden');
+    $('detailView').classList.remove('hidden');
+    window.scrollTo(0, 0);
+  }
+
+  function renderDetail() {
+    const s = current;
+    const img = $('photo');
+    img.style.display = s.photo ? 'block' : 'none';
+    img.src = s.photo || '';
+    const box = $('formFields'); box.innerHTML = '';
+
+    s.fields.forEach(f => {
+      const lab = document.createElement('label'); lab.textContent = f.label; lab.htmlFor = 'f_' + f.col;
+      let el;
+      if (f.col === 'C' && f.editable) {
+        el = document.createElement('select');
+        ['ប្រុស', 'ស្រី'].forEach(v => {
+          const o = document.createElement('option'); o.value = v; o.textContent = v;
+          if (v === f.value) o.selected = true; el.appendChild(o);
+        });
+      } else {
+        el = document.createElement('input');
+        el.type = f.col === 'F' ? 'tel' : (/^\d{4}-\d{2}-\d{2}$/.test(f.value) && f.editable ? 'date' : 'text');
+        el.value = f.value;
+        if (!f.editable) el.readOnly = true;
+      }
+      el.id = 'f_' + f.col; el.dataset.col = f.col; el.dataset.editable = f.editable;
+            const wrap = document.createElement('div');
+      wrap.className = 'field';
+      wrap.append(lab, el);
+      box.appendChild(wrap);
+    });
+    $('pinWrap').classList.toggle('hidden', !s.needsPin);
+    $('pin').value = '';
+  }
+
+  $('backBtn').onclick = () => {
+    $('detailView').classList.add('hidden');
+    $('listView').classList.remove('hidden');
+  };
+
+  $('saveBtn').onclick = async () => {
+    const values = {};
+    document.querySelectorAll('#formFields [data-editable="true"]').forEach(el => values[el.dataset.col] = el.value);
+    const res = await guard(apiPost({ action: 'save', row: current.row, values: values, pin: $('pin').value, cls: $('classSel').value }));
+    if (!res.ok) { toast(res.message || 'រក្សាទុកមិនបាន'); return; }
+    current = res.student; renderDetail();
+    const st = students.find(x => x.row === current.row); if (st) st.name = current.name;
+    renderList();
+    toast('បានរក្សាទុកដោយជោគជ័យ ✓');
+  };
+  // ---- photo upload ----
+// ---- photo upload (v3) ----
+console.log('photo upload v3 loaded');
+
+function fileToBase64(file) {
+  return new Promise((ok, fail) => {
+    const fr = new FileReader();
+    fr.onload = () => ok(String(fr.result).split(',')[1]);
+    fr.onerror = () => fail(new Error('read'));
+    fr.readAsDataURL(file);
+  });
+}
+
+async function shrinkToJpegBase64(file, max, quality) {
+  let source, w, h;
+  try {
+    source = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    w = source.width; h = source.height;
+  } catch (e) {
+    const url = URL.createObjectURL(file);
+    try {
+      source = await new Promise((ok, fail) => {
+        const im = new Image();
+        im.onload = () => ok(im);
+        im.onerror = () => fail(new Error('decode'));
+        im.src = url;
+      });
+      w = source.naturalWidth; h = source.naturalHeight;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  const s = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas');
+  c.width = Math.round(w * s); c.height = Math.round(h * s);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(source, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', quality).split(',')[1];
+}
+
+$('photoBtn').onclick = () => $('photoFile').click();
+
+$('photoFile').onchange = async () => {
+  const f = $('photoFile').files[0];
+  if (!f) return;
+  try {
+    loading(true);
+    let b64;
+    try {
+      b64 = await shrinkToJpegBase64(f, 800, 0.85);
+    } catch (e) {
+      // fallback: send the original if it is a small JPEG
+      const isJpeg = /jpe?g/i.test(f.type) || /\.jpe?g$/i.test(f.name);
+      if (isJpeg && f.size < 2000000) b64 = await fileToBase64(f);
+      else throw new Error('Browser cannot open this image (' + (f.type || f.name) + '). Use a JPG/PNG.');
+    }
+    const res = await apiPost({
+      action: 'photo', row: current.row, cls: $('classSel').value,
+      pin: $('pin').value, image: b64
+    });
+    if (!res.ok) { toast(res.message || 'ផ្ទុកឡើងមិនបាន'); return; }
+    current.photo = res.student.photo;
+    const img = $('photo');
+    img.style.display = 'block';
+    img.src = current.photo + '&t=' + Date.now();
+    toast('បានប្តូររូបភាពដោយជោគជ័យ ✓');
+  } catch (e) {
+    toast('មានបញ្ហា: ' + (e.message || e));
+  } finally {
+    loading(false);
+    $('photoFile').value = '';
+  }
+};
+// keep sticky offsets in sync with the real header height
+function syncHeaderHeight() {
+  document.documentElement.style.setProperty('--hh', document.querySelector('header').offsetHeight + 'px');
+}
+syncHeaderHeight();
+window.addEventListener('resize', syncHeaderHeight);
+document.fonts && document.fonts.ready.then(syncHeaderHeight);   // after the Khmer font loads
+</script>
+</body>
+</html>
