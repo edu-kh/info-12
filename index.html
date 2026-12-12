@@ -180,10 +180,6 @@ select {
     <div class="card" id="selCard">
       <label for="classSel">ជ្រើសរើសថ្នាក់</label>
       <select id="classSel"><option value="">-- ជ្រើសរើសថ្នាក់ --</option></select>
-      <div id="searchWrap" class="hidden">
-        <label for="search">ស្វែងរកឈ្មោះ</label>
-        <input id="search" placeholder="វាយឈ្មោះ...">
-      </div>
     </div>
     <div class="card hidden" id="listCard">
       <strong>បញ្ជីឈ្មោះសិស្ស</strong> <span id="count" style="color:var(--muted)"></span>
@@ -264,22 +260,17 @@ select {
 
   $('classSel').onchange = async () => {
     const c = $('classSel').value;
-    if (!c) { $('listCard').classList.add('hidden'); $('searchWrap').classList.add('hidden'); return; }
+    if (!c) { $('listCard').classList.add('hidden'); return; }
     students = await guard(apiGet({ action: 'students', cls: c }));
-    $('search').value = '';
-    $('searchWrap').classList.remove('hidden');
     $('listCard').classList.remove('hidden');
     renderList();
   };
-  $('search').oninput = renderList;
 
   function renderList() {
-    const q = $('search').value.trim().toLowerCase();
     const ul = $('studentList'); ul.innerHTML = '';
-    const shown = students.filter(s => s.name.toLowerCase().includes(q));
-    $('count').textContent = '(' + shown.length + ')';
-    if (!shown.length) { ul.innerHTML = '<div class="empty">មិនមានទិន្នន័យ</div>'; return; }
-    shown.forEach((s, i) => {
+    $('count').textContent = '(' + students.length + ')';
+    if (!students.length) { ul.innerHTML = '<div class="empty">មិនមានទិន្នន័យ</div>'; return; }
+    students.forEach((s, i) => {
       const li = document.createElement('li');
       const n = document.createElement('div'); n.className = 'no'; n.textContent = s.no || (i + 1);
       const t = document.createElement('div'); t.textContent = s.name;
@@ -400,7 +391,7 @@ function photoState(state) {   // '', 'busy' or 'done'
   if (state) b.classList.add(state);
   b.disabled = state === 'busy';
   $('photoLabel').textContent =
-    state === 'busy' ? 'កំពុងផ្ទុកឡើង...' : state === 'done' ? 'ផ្ទុកឡើងរួចរាល់' : 'សំបុត្រកំណើត';
+    state === 'busy' ? 'សូមរង់ចាំ' : state === 'done' ? 'សរួចរាល់' : 'សំបុត្រកំណើត';
   if (state === 'done') photoTimer = setTimeout(() => photoState(''), 2500);
 }
 
